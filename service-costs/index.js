@@ -15,7 +15,7 @@ const { sendError } = require('./errors');
 const app = express();
 const PORT = process.env.PORT || 3003;
 const SERVICE_NAME = 'service-costs';
-const ALLOWED_CATEGORIES = ['food', 'health', 'housing', 'sports', 'education'];
+const ALLOWED_CATEGORIES = ['food', 'health', 'housing', 'sport', 'education'];
 
 // Middleware to parse incoming JSON payloads
 app.use(express.json());
@@ -33,7 +33,7 @@ function formatCostsByCategory(costDocs) {
         food: [],
         health: [],
         housing: [],
-        sports: [],
+        sport: [],
         education: []
     };
 
@@ -55,7 +55,7 @@ function formatCostsByCategory(costDocs) {
         { food: grouped.food },
         { health: grouped.health },
         { housing: grouped.housing },
-        { sports: grouped.sports },
+        { sport: grouped.sport },
         { education: grouped.education }
     ];
 }
@@ -173,6 +173,15 @@ app.get('/api/report', async (req, res) => {
         const currentMonth = now.getUTCMonth() + 1;
         const isPastMonth = (numericYear < currentYear) || (numericYear === currentYear && numericMonth < currentMonth);
 
+        /*
+ * Computed Design Pattern Implementation:
+ * For any requested report belonging to a month and year that have already passed,
+ * the service first checks the pre-computed "reports" collection in MongoDB.
+ * If a cached report exists, it is returned immediately without re-aggregating individual cost items.
+ * If no cached report exists yet, the service aggregates the costs, saves the resulting report
+ * into the "reports" collection for all future requests, and returns it to the client.
+ * Because the server rejects adding new costs with past dates, cached past reports remain immutable.
+ */
         // Computed Design Pattern: check cached report in reports collection for past months
         if (isPastMonth) {
             const cachedReport = await Report.findOne({

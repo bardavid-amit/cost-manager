@@ -16,7 +16,7 @@ const costSchema = new mongoose.Schema({
     category: {
         type: String,
         required: true,
-        enum: ['food', 'health', 'housing', 'sports', 'education']
+        enum: ['food', 'health', 'housing', 'sport', 'education']
     },
     // Numeric ID of the user who owns this cost item
     userid: {

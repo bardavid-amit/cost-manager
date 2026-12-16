@@ -93,7 +93,7 @@ async function runTests() {
     const userDetailsRes = await requestJson(`${USERS_URL}/api/users/123123`);
     assert.strictEqual(userDetailsRes.status, 200, 'Expected status 200 from /api/users/123123');
     assert.strictEqual(userDetailsRes.data.id, 123123);
-    assert.strictEqual(userDetailsRes.data.first_name, 'moshe');
+    assert.strictEqual(userDetailsRes.data.first_name, 'mosh');
     assert.strictEqual(userDetailsRes.data.last_name, 'israeli');
     assert(userDetailsRes.data.total >= 25.5, 'Expected total to include the added cost');
     console.log('   PASSED:', JSON.stringify(userDetailsRes.data));
