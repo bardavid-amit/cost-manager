@@ -7,16 +7,15 @@ const express = require('express');
 const mongoose = require('mongoose');
 const User = require('./models/user.model');
 const Cost = require('./models/cost.model');
+// Shared logging, error-response and validation helpers
 const { logger, logEvent } = require('./logger');
 const { sendError } = require('./errors');
+const { parseId, parseIsoDate } = require('./validators');
 
 // Initialize Express application and set service constants
 const app = express();
 const PORT = process.env.PORT || 3002;
 const SERVICE_NAME = 'service-users';
-
-// Middleware to parse incoming JSON payloads
-app.use(express.json());
 
 // Middleware to log every incoming HTTP request to MongoDB via Pino
 app.use(async (req, res, next) => {
@@ -24,11 +23,19 @@ app.use(async (req, res, next) => {
     next();
 });
 
+// Middleware to parse incoming JSON payloads
+app.use(express.json());
+
 // Endpoint: POST /api/add - Add a new user to the users collection
 app.post('/api/add', async (req, res) => {
     try {
         // Log specific endpoint access
         await logEvent(SERVICE_NAME, req, 'Accessed endpoint POST /api/add (user)');
+
+        // express.json() leaves req.body undefined when the Content-Type is not JSON
+        if (!req.body) {
+            return sendError(res, 400, 'INVALID_CONTENT_TYPE', 'Request body must be sent as application/json');
+        }
 
         const { id, first_name, last_name, birthday } = req.body;
 
@@ -37,10 +44,10 @@ app.post('/api/add', async (req, res) => {
             return sendError(res, 400, 'MISSING_PARAMETERS', 'All fields (id, first_name, last_name, birthday) are required');
         }
 
-        // Validate that id is a valid finite number
-        const numericId = Number(id);
-        if (!Number.isFinite(numericId)) {
-            return sendError(res, 400, 'INVALID_USER_ID', 'User id must be a valid number');
+        // Validate that id is a non-negative integer
+        const numericId = parseId(id);
+        if (numericId === null) {
+            return sendError(res, 400, 'INVALID_USER_ID', 'User id must be a non-negative integer');
         }
 
         // Validate non-empty strings for first_name and last_name
@@ -48,10 +55,10 @@ app.post('/api/add', async (req, res) => {
             return sendError(res, 400, 'INVALID_NAME', 'first_name and last_name must be non-empty strings');
         }
 
-        // Validate birthday date format
-        const parsedBirthday = new Date(birthday);
-        if (isNaN(parsedBirthday.getTime())) {
-            return sendError(res, 400, 'INVALID_BIRTHDAY', 'birthday must be a valid date');
+        // Validate that birthday is a real calendar date and is not in the future
+        const parsedBirthday = parseIsoDate(birthday);
+        if (parsedBirthday === null || parsedBirthday.getTime() > Date.now()) {
+            return sendError(res, 400, 'INVALID_BIRTHDAY', 'birthday must be a valid date that is not in the future');
         }
 
         // Check if a user with the same id already exists
@@ -76,8 +83,9 @@ app.post('/api/add', async (req, res) => {
             birthday: newUser.birthday
         });
     } catch (error) {
+        // Log the real error and return a generic message to the client
         await logEvent(SERVICE_NAME, req, `Error adding user: ${error.message}`, 50);
-        return sendError(res, 500, 'USER_ADD_ERROR', error.message);
+        return sendError(res, 500, 'USER_ADD_ERROR', 'Failed to add user');
     }
 });
 
@@ -92,7 +100,7 @@ app.get('/api/users', async (req, res) => {
         return res.status(200).json(users);
     } catch (error) {
         await logEvent(SERVICE_NAME, req, `Error fetching users: ${error.message}`, 50);
-        return sendError(res, 500, 'USERS_FETCH_ERROR', error.message);
+        return sendError(res, 500, 'USERS_FETCH_ERROR', 'Failed to fetch users');
     }
 });
 
@@ -103,9 +111,9 @@ app.get('/api/users/:id', async (req, res) => {
         await logEvent(SERVICE_NAME, req, `Accessed endpoint GET /api/users/${req.params.id}`);
 
         // Validate that the id parameter is a valid number
-        const numericId = Number(req.params.id);
-        if (!Number.isFinite(numericId)) {
-            return sendError(res, 400, 'INVALID_USER_ID', 'User id parameter must be a valid number');
+        const numericId = parseId(req.params.id);
+        if (numericId === null) {
+            return sendError(res, 400, 'INVALID_USER_ID', 'User id parameter must be a non-negative integer');
         }
 
         // Find the user by numeric id
@@ -126,8 +134,9 @@ app.get('/api/users/:id', async (req, res) => {
             total: total
         });
     } catch (error) {
+        // Log the real error and return a generic message to the client
         await logEvent(SERVICE_NAME, req, `Error fetching user details: ${error.message}`, 50);
-        return sendError(res, 500, 'USER_DETAILS_ERROR', error.message);
+        return sendError(res, 500, 'USER_DETAILS_ERROR', 'Failed to fetch user details');
     }
 });
 
@@ -136,15 +145,41 @@ app.use((req, res) => {
     return sendError(res, 404, 'NOT_FOUND', `Endpoint ${req.originalUrl} not found`);
 });
 
+// Error middleware: malformed JSON and other request errors are returned as { id, message }
+app.use(async (err, req, res, next) => {
+    // Keep the real reason in the logs only
+    await logEvent(SERVICE_NAME, req, `Request error: ${err.message}`, 50);
+    if (err.type === 'entity.parse.failed') {
+        return sendError(res, 400, 'INVALID_JSON', 'Request body is not valid JSON');
+    }
+    // Other client errors keep their 4xx status, anything else becomes a 500
+    if (err.status >= 400 && err.status < 500) {
+        return sendError(res, err.status, 'BAD_REQUEST', 'Invalid request');
+    }
+    return sendError(res, 500, 'SERVER_ERROR', 'Internal server error');
+});
+
 // Connect to MongoDB Atlas and start listening for requests
-mongoose.connect(process.env.MONGO_URI)
-    .then(() => {
-        logger.info(`${SERVICE_NAME} connected to MongoDB Atlas successfully`);
-        app.listen(PORT, () => {
-            logger.info(`${SERVICE_NAME} is running on port ${PORT}`);
+function start() {
+    // Open the database connection first, then accept HTTP traffic
+    mongoose.connect(process.env.MONGO_URI)
+        .then(() => {
+            logger.info(`${SERVICE_NAME} connected to MongoDB Atlas successfully`);
+            app.listen(PORT, () => {
+                logger.info(`${SERVICE_NAME} is running on port ${PORT}`);
+            });
+        })
+        // A service without a database cannot work, so exit on failure
+        .catch((err) => {
+            logger.error({ err: err.message }, 'Failed to connect to MongoDB Atlas');
+            process.exit(1);
         });
-    })
-    .catch((err) => {
-        logger.error({ err: err.message }, 'Failed to connect to MongoDB Atlas');
-        process.exit(1);
-    });
+}
+
+// Start the service however it is loaded, except by the unit tests, which only need the app
+const isTestRun = process.env.NODE_ENV === 'test' || Boolean(process.env.NODE_TEST_CONTEXT);
+if (!isTestRun) {
+    start();
+}
+
+module.exports = app;
