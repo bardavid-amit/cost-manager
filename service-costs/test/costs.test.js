@@ -12,7 +12,6 @@ const Cost = require('../models/cost.model');
 const Report = require('../models/report.model');
 const app = require('../index');
 
-// node:test supplies the runner, mocking and fake timers
 // Keep Pino's JSON lines out of the test report
 const originalWrite = process.stdout.write.bind(process.stdout);
 process.stdout.write = (chunk, ...rest) => (
