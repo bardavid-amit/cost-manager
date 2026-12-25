@@ -118,7 +118,8 @@ describe('service-users', () => {
         // Only the generic message may be returned
         const res = await fetch(`${baseUrl}/api/users`);
         assert.strictEqual(res.status, 500);
-        assert.deepStrictEqual(await res.json(), { id: 'USERS_FETCH_ERROR', message: 'Failed to fetch users' });
+        assert.deepStrictEqual(await res.json(),
+            { id: 'USERS_FETCH_ERROR', message: 'Failed to fetch users' });
     });
 
     // Verifies: GET /api/users/:id returns the user with the total of their costs
@@ -127,7 +128,9 @@ describe('service-users', () => {
         mock.method(Cost, 'find', async () => [{ sum: 10 }, { sum: 15.5 }]);
         const res = await fetch(`${baseUrl}/api/users/5`);
         assert.strictEqual(res.status, 200);
-        assert.deepStrictEqual(await res.json(), { id: 5, first_name: 'Test', last_name: 'User', total: 25.5 });
+        // The total is the sum of the two mocked costs
+        assert.deepStrictEqual(await res.json(),
+            { id: 5, first_name: 'Test', last_name: 'User', total: 25.5 });
     });
 
     // Verifies: GET /api/users/:id returns 404 for an unknown user

@@ -27,7 +27,8 @@ const costSchema = new mongoose.Schema({
     sum: {
         type: mongoose.Schema.Types.Double,
         required: true,
-        min: [0.000001, 'Sum must be a positive number']
+        // Double has no built-in min option, so a custom validator is used
+        validate: [(value) => Number(value) > 0, 'Sum must be a positive number']
     },
     // Creation date of the cost item (defaults to current server timestamp)
     created_at: {

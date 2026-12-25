@@ -79,24 +79,28 @@ app.post('/api/add', async (req, res) => {
 
         // express.json() leaves req.body undefined when the Content-Type is not JSON
         if (!req.body) {
-            return sendError(res, 400, 'INVALID_CONTENT_TYPE', 'Request body must be sent as application/json');
+            return sendError(res, 400, 'INVALID_CONTENT_TYPE',
+                'Request body must be sent as application/json');
         }
 
         const { description, category, userid, sum, created_at } = req.body;
 
         // Validate that required parameters exist
         if (!description || !category || userid === undefined || sum === undefined) {
-            return sendError(res, 400, 'MISSING_PARAMETERS', 'description, category, userid, and sum are required');
+            return sendError(res, 400, 'MISSING_PARAMETERS',
+                'description, category, userid, and sum are required');
         }
 
         // Validate description is a non-empty string
         if (typeof description !== 'string' || !description.trim()) {
-            return sendError(res, 400, 'INVALID_DESCRIPTION', 'description must be a non-empty string');
+            return sendError(res, 400, 'INVALID_DESCRIPTION',
+                'description must be a non-empty string');
         }
 
         // Validate category against the 5 allowed categories
         if (!ALLOWED_CATEGORIES.includes(category)) {
-            return sendError(res, 400, 'INVALID_CATEGORY', `category must be one of: ${ALLOWED_CATEGORIES.join(', ')}`);
+            return sendError(res, 400, 'INVALID_CATEGORY',
+                `category must be one of: ${ALLOWED_CATEGORIES.join(', ')}`);
         }
 
         // Validate numeric userid
@@ -114,7 +118,8 @@ app.post('/api/add', async (req, res) => {
         // Verify that the user exists in the users collection
         const userExists = await User.findOne({ id: numericUserId });
         if (!userExists) {
-            return sendError(res, 404, 'USER_NOT_FOUND', `User with id ${numericUserId} does not exist`);
+            return sendError(res, 404, 'USER_NOT_FOUND',
+                `User with id ${numericUserId} does not exist`);
         }
 
         // Handle optional created_at date and prevent adding costs to past dates
@@ -122,7 +127,8 @@ app.post('/api/add', async (req, res) => {
         if (created_at !== undefined) {
             costDate = parseIsoDate(created_at);
             if (costDate === null) {
-                return sendError(res, 400, 'INVALID_DATE', 'created_at must be a valid ISO 8601 date');
+                return sendError(res, 400, 'INVALID_DATE',
+                    'created_at must be a valid ISO 8601 date');
             }
             // Reject dates before now, allowing 60 seconds for clock and network delay
             const now = new Date();
@@ -130,7 +136,8 @@ app.post('/api/add', async (req, res) => {
             // The grace period must not reach into a previous (cacheable) UTC month
             const startOfMonth = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
             if (costDate.getTime() < Math.max(earliestAllowed, startOfMonth)) {
-                return sendError(res, 400, 'PAST_DATE_NOT_ALLOWED', 'Adding cost items with past dates is not allowed');
+                return sendError(res, 400, 'PAST_DATE_NOT_ALLOWED',
+                    'Adding cost items with past dates is not allowed');
             }
         }
 
@@ -170,7 +177,8 @@ app.get('/api/report', async (req, res) => {
 
         // Validate query parameters presence
         if (id === undefined || year === undefined || month === undefined) {
-            return sendError(res, 400, 'MISSING_PARAMETERS', 'Query parameters id, year, and month are required');
+            return sendError(res, 400, 'MISSING_PARAMETERS',
+                'Query parameters id, year, and month are required');
         }
 
         // Parse the values; parseId returns null for anything that is not a plain integer
@@ -182,20 +190,24 @@ app.get('/api/report', async (req, res) => {
         const isValidYear = numericYear !== null && numericYear >= 1000 && numericYear <= 9999;
         const isValidMonth = numericMonth !== null && numericMonth >= 1 && numericMonth <= 12;
         if (numericId === null || !isValidYear || !isValidMonth) {
-            return sendError(res, 400, 'INVALID_PARAMETERS', 'id must be an integer, year a four-digit integer, and month an integer between 1 and 12');
+            return sendError(res, 400, 'INVALID_PARAMETERS',
+                'id must be an integer, year a four-digit integer, ' +
+                'and month an integer between 1 and 12');
         }
 
         // Verify that the user exists
         const userExists = await User.findOne({ id: numericId });
         if (!userExists) {
-            return sendError(res, 404, 'USER_NOT_FOUND', `User with id ${numericId} does not exist`);
+            return sendError(res, 404, 'USER_NOT_FOUND',
+                `User with id ${numericId} does not exist`);
         }
 
         // Determine whether the requested month/year is strictly in the past
         const now = new Date();
         const currentYear = now.getUTCFullYear();
         const currentMonth = now.getUTCMonth() + 1;
-        const isPastMonth = (numericYear < currentYear) || (numericYear === currentYear && numericMonth < currentMonth);
+        const isPastMonth = (numericYear < currentYear) ||
+            (numericYear === currentYear && numericMonth < currentMonth);
 
         /*
          * Computed Design Pattern Implementation:

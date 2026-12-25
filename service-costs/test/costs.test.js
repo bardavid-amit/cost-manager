@@ -38,7 +38,6 @@ describe('service-costs', () => {
         return { status: res.status, data: await res.json() };
     }
 
-    // Report helper
     // Helper that requests a report and parses the JSON reply
     async function report(query) {
         // Plain GET request with the given query string
@@ -47,7 +46,6 @@ describe('service-costs', () => {
     }
 
     // Start the app on a random free port
-    // Server lifecycle
     before((t, done) => {
         server = app.listen(0, () => {
             // Remember the port that the OS assigned
@@ -219,7 +217,6 @@ describe('service-costs', () => {
         assert.strictEqual(data.id, 'INVALID_PARAMETERS');
     });
 
-    // Verifies: GET /api/report returns 404 for an unknown user
     // Query strings that must be rejected before any report is read or cached
     const invalidQueries = [
         'id=1&year=&month=1', 'id=1&year=-5&month=1', 'id=1&year=26&month=1', 'id=1&year=2026.5&month=1',

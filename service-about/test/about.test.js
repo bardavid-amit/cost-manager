@@ -50,7 +50,9 @@ describe('service-about', () => {
         assert.strictEqual(saveLog.mock.callCount(), 2);
         // Each document has exactly the expected fields, with no pid or hostname
         for (const doc of lines) {
-            assert.deepStrictEqual(Object.keys(doc).sort(), ['level', 'method', 'msg', 'service', 'time', 'url']);
+            // Compare the sorted property names of the saved document
+            assert.deepStrictEqual(Object.keys(doc).sort(),
+                ['level', 'method', 'msg', 'service', 'time', 'url']);
             assert.strictEqual(doc.level, 30);
             assert.strictEqual(doc.service, 'service-about');
         }

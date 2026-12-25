@@ -34,14 +34,16 @@ app.post('/api/add', async (req, res) => {
 
         // express.json() leaves req.body undefined when the Content-Type is not JSON
         if (!req.body) {
-            return sendError(res, 400, 'INVALID_CONTENT_TYPE', 'Request body must be sent as application/json');
+            return sendError(res, 400, 'INVALID_CONTENT_TYPE',
+                'Request body must be sent as application/json');
         }
 
         const { id, first_name, last_name, birthday } = req.body;
 
         // Validate that all required properties are provided
         if (id === undefined || !first_name || !last_name || !birthday) {
-            return sendError(res, 400, 'MISSING_PARAMETERS', 'All fields (id, first_name, last_name, birthday) are required');
+            return sendError(res, 400, 'MISSING_PARAMETERS',
+                'All fields (id, first_name, last_name, birthday) are required');
         }
 
         // Validate that id is a non-negative integer
@@ -51,14 +53,17 @@ app.post('/api/add', async (req, res) => {
         }
 
         // Validate non-empty strings for first_name and last_name
-        if (typeof first_name !== 'string' || !first_name.trim() || typeof last_name !== 'string' || !last_name.trim()) {
-            return sendError(res, 400, 'INVALID_NAME', 'first_name and last_name must be non-empty strings');
+        if (typeof first_name !== 'string' || !first_name.trim() ||
+            typeof last_name !== 'string' || !last_name.trim()) {
+            return sendError(res, 400, 'INVALID_NAME',
+                'first_name and last_name must be non-empty strings');
         }
 
         // Validate that birthday is a real calendar date and is not in the future
         const parsedBirthday = parseIsoDate(birthday);
         if (parsedBirthday === null || parsedBirthday.getTime() > Date.now()) {
-            return sendError(res, 400, 'INVALID_BIRTHDAY', 'birthday must be a valid date that is not in the future');
+            return sendError(res, 400, 'INVALID_BIRTHDAY',
+                'birthday must be a valid date that is not in the future');
         }
 
         // Check if a user with the same id already exists
@@ -113,7 +118,8 @@ app.get('/api/users/:id', async (req, res) => {
         // Validate that the id parameter is a valid number
         const numericId = parseId(req.params.id);
         if (numericId === null) {
-            return sendError(res, 400, 'INVALID_USER_ID', 'User id parameter must be a non-negative integer');
+            return sendError(res, 400, 'INVALID_USER_ID',
+                'User id parameter must be a non-negative integer');
         }
 
         // Find the user by numeric id
